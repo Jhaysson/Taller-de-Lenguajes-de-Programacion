@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block title %}Registrar Encomienda{% endblock %}
+
+{% block content %}
+<style>
+    .form-card {
+        border: none;
+        border-radius: 20px;
+        overflow: hidden;
+    }
+    .form-header {
+        background: linear-gradient(135deg, #6610f2 0%, #430bad 100%);
+        padding: 2rem;
+    }
+    .form-label {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #6c757d;
+        margin-bottom: 0.5rem;
+    }
+    /* Estilo para los inputs de Django */
+    .form-control, .form-select {
+        border-radius: 10px;
+        padding: 12px 15px;
+        border: 1px solid #dee2e6;
+        transition: all 0.3s ease;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #6610f2;
+        box-shadow: 0 0 0 0.25rem rgba(102, 16, 242, 0.1);
+    }
+    .section-title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #343a40;
+        border-left: 4px solid #6610f2;
+        padding-left: 10px;
+        margin: 20px 0;
+    }
+    .btn-save {
+        background-color: #6610f2;
+        border: none;
+        border-radius: 10px;
+        padding: 12px 30px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    .btn-save:hover {
+        background-color: #520dc2;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 16, 242, 0.3);
+    }
+</style>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-10 col-lg-9">
+        <div class="card form-card shadow-lg mb-5">
+            <!-- Cabecera con Degradado -->
+            <div class="form-header text-white text-center">
+                <div class="mb-2">
+                    <i class="bi bi-box-seam display-4"></i>
+                </div>
+                <h3 class="fw-bold mb-1">Registro de Encomienda</h3>
+                <p class="opacity-75 mb-0">Complete la información logística para generar la nueva guía de envío.</p>
+            </div>
+
+            <div class="card-body p-4 p-lg-5">
+                <form method="post" id="encomiendaForm">
+                    {% csrf_token %}
+                    
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger border-0 shadow-sm rounded-4">
+                            {% for error in form.non_field_errors %}
+                                <div class="d-flex align-items-center">
+                                    <i class="bi bi-exclamation-octagon-fill me-2 fs-5"></i>
+                                    <span>{{ error }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <!-- Sección: Datos del Envío -->
+                    <div class="section-title">Información General</div>
+                    <div class="row">
+                        {% for field in form %}
+                            <div class="col-md-6 mb-4">
+                                <label for="{{ field.id_for_label }}" class="form-label fw-bold">
+                                    {{ field.label }}
+                                </label>
+                                
+                                {# Agregamos clases de Bootstrap dinámicamente si no vienen del form.py #}
+                                {{ field }}
+                                
+                                {% if field.errors %}
+                                    <div class="text-danger small mt-2 d-flex align-items-center">
+                                        <i class="bi bi-x-circle-fill me-1"></i> {{ field.errors|striptags }}
+                                    </div>
+                                {% endif %}
+                                
+                                {% if field.help_text %}
+                                    <div class="form-text mt-2" style="font-size: 0.75rem;">
+                                        <i class="bi bi-info-circle"></i> {{ field.help_text }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            {# Insertar un separador visual a mitad del formulario si lo deseas #}
+                            {% if forloop.counter == 4 %}
+                                </div><div class="section-title">Detalles de Carga y Ruta</div><div class="row">
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <div class="mt-5 p-4 bg-light rounded-4 border d-flex justify-content-between align-items-center">
+                        <a href="{% url 'envios:encomienda_list' %}" class="btn btn-link text-decoration-none text-muted fw-bold">
+                            <i class="bi bi-x-lg"></i> Descartar
+                        </a>
+                        
+                        <button type="submit" class="btn btn-primary btn-save text-white" id="btnGuardar">
+                            <i class="bi bi-cloud-arrow-up-fill me-2"></i> Finalizar y Registrar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Efecto de carga en el botón al enviar
+    document.getElementById('encomiendaForm').addEventListener('submit', function(e) {
+        const btn = document.getElementById('btnGuardar');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Procesando...';
+        btn.classList.add('disabled');
+        console.log("🚀 Enviando datos de encomienda...");
+    });
+</script>
+{% endblock %}

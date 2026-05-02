@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+
+{% block title %}Listado de Encomiendas{% endblock %}
+
+{% block content %}
+<style>
+    .page-title { font-weight: 800; color: #212529; }
+    .table-card { border: none; border-radius: 15px; overflow: hidden; }
+    
+    /* Filtros con estilo de pastilla (Pills) */
+    .filter-pills .btn {
+        border-radius: 20px;
+        padding: 5px 15px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        border-color: #dee2e6;
+        color: #6c757d;
+    }
+    .filter-pills .btn:hover, .filter-pills .btn.active {
+        background-color: #6610f2;
+        border-color: #6610f2;
+        color: white;
+    }
+
+    /* Estilo de la tabla */
+    .table thead { background-color: #f8f9fa; }
+    .table thead th { 
+        text-transform: uppercase; 
+        font-size: 0.75rem; 
+        letter-spacing: 1px; 
+        color: #6c757d; 
+        border-bottom: none;
+        padding: 15px;
+    }
+    .table tbody td { padding: 15px; color: #495057; border-bottom: 1px solid #f2f2f2; }
+    
+    /* Badges personalizados */
+    .badge-soft { padding: 6px 12px; border-radius: 8px; font-weight: 600; }
+    .bg-soft-success { background-color: #d1e7dd; color: #0f5132; }
+    .bg-soft-warning { background-color: #fff3cd; color: #664d03; }
+    .bg-soft-danger { background-color: #f8d7da; color: #842029; }
+    .bg-soft-info { background-color: #cff4fc; color: #055160; }
+</style>
+
+<div class="row align-items-center mb-4 mt-2">
+    <div class="col-md-6">
+        <h2 class="page-title">📦 Gestión de Encomiendas</h2>
+        <p class="text-muted small">Visualiza y filtra el estado de todos los envíos registrados.</p>
+    </div>
+    <div class="col-md-6 text-md-end">
+        <a href="{% url 'envios:encomienda_create' %}" class="btn btn-dark px-4 shadow-sm" style="border-radius: 10px;">
+            <i class="bi bi-plus-lg"></i> Registrar Nueva
+        </a>
+    </div>
+</div>
+
+<!-- Filtros rápidos (Pills) -->
+<div class="d-flex flex-wrap gap-2 mb-4 filter-pills">
+    <a href="?estado=" class="btn btn-sm btn-outline-secondary {% if not request.GET.estado %}active{% endif %}">Todas</a>
+    <a href="?estado=RECIBIDO" class="btn btn-sm btn-outline-secondary {% if request.GET.estado == 'RECIBIDO' %}active{% endif %}">Recibidas</a>
+    <a href="?estado=EN_TRANSITO" class="btn btn-sm btn-outline-secondary {% if request.GET.estado == 'EN_TRANSITO' %}active{% endif %}">En Tránsito</a>
+    <a href="?estado=ENTREGADO" class="btn btn-sm btn-outline-secondary {% if request.GET.estado == 'ENTREGADO' %}active{% endif %}">Entregadas</a>
+</div>
+
+<div class="card table-card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>ID / Código</th>
+                        <th>Fecha de Registro</th>
+                        <th>Ruta Destino</th>
+                        <th>Peso Neto</th>
+                        <th>Estado Actual</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for encomienda in encomiendas %}
+                    <tr>
+                        <td>
+                            <span class="fw-bold text-dark">#{{ encomienda.codigo }}</span>
+                        </td>
+                        <td>
+                            <i class="bi bi-calendar3 me-1 text-muted"></i> {{ encomienda.fecha_registro|date:"d M, Y" }}
+                        </td>
+                        <td>{{ encomienda.ruta }}</td>
+                        <td><span class="badge bg-light text-dark fw-normal">{{ encomienda.peso_kg }} kg</span></td>
+                        <td>
+                            {% if encomienda.estado == 'ENTREGADO' %}
+                                <span class="badge-soft bg-soft-success">Entregado</span>
+                            {% elif encomienda.estado == 'EN_TRANSITO' %}
+                                <span class="badge-soft bg-soft-warning">En Tránsito</span>
+                            {% elif encomienda.estado == 'RETRASADO' %}
+                                <span class="badge-soft bg-soft-danger">Retrasado</span>
+                            {% else %}
+                                <span class="badge-soft bg-soft-info">{{ encomienda.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'envios:encomienda_detail' encomienda.id %}" class="btn btn-sm btn-light border" style="border-radius: 8px;">
+                                <i class="bi bi-eye"></i> Detalle
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-5">
+                            <i class="bi bi-inbox display-4 d-block mb-3 opacity-25"></i>
+                            No se encontraron encomiendas en esta categoría.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Paginación Modernizada -->
+{% if is_paginated %}
+<nav aria-label="Page navigation" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link border-0 text-dark" href="?page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>
+            </li>
+        {% endif %}
+        
+        <li class="page-item active">
+            <span class="page-link bg-dark border-dark">{{ page_obj.number }}</span>
+        </li>
+        
+        {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link border-0 text-dark" href="?page={{ page_obj.next_page_number }}"><i class="bi bi-chevron-right"></i></a>
+            </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block title %}Detalle de Encomienda #{{ encomienda.codigo }}{% endblock %}
+
+{% block content %}
+<style>
+    .breadcrumb-item a { color: #6610f2; text-decoration: none; }
+    .detail-card { border: none; border-radius: 15px; overflow: hidden; }
+    .info-label { color: #adb5bd; text-uppercase: uppercase; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.5px; }
+    .info-value { font-weight: 600; color: #343a40; }
+    
+    /* Diseño de la barra lateral de Historial */
+    .timeline-item { border-left: 2px solid #e9ecef; padding-left: 20px; position: relative; padding-bottom: 20px; }
+    .timeline-item::before { 
+        content: ''; position: absolute; left: -7px; top: 0; 
+        width: 12px; height: 12px; background: #6610f2; border-radius: 50%; 
+    }
+    .status-badge { border-radius: 8px; padding: 6px 12px; font-weight: 600; }
+</style>
+
+<div class="container mt-4">
+    <!-- Navegación -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb bg-transparent p-0">
+            <li class="breadcrumb-item"><a href="{% url 'envios:encomienda_list' %}"><i class="bi bi-arrow-left"></i> Listado</a></li>
+            <li class="breadcrumb-item active fw-bold">Guía #{{ encomienda.codigo }}</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- Columna Izquierda: Detalles -->
+        <div class="col-md-8">
+            <div class="card detail-card shadow-sm mb-4">
+                <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold text-dark">Detalles del Envío</h5>
+                    <span class="status-badge bg-soft-indigo text-primary" style="background-color: #f1f0ff;">
+                        {{ encomienda.get_estado_display }}
+                    </span>
+                </div>
+                <div class="card-body bg-white p-4">
+                    <div class="row mb-4">
+                        <div class="col-sm-6 mb-3">
+                            <div class="info-label">REMITENTE</div>
+                            <div class="info-value"><i class="bi bi-person"></i> {{ encomienda.remitente }}</div>
+                        </div>
+                        <div class="col-sm-6 mb-3">
+                            <div class="info-label">DESTINATARIO</div>
+                            <div class="info-value"><i class="bi bi-geo-alt"></i> {{ encomienda.destinatario }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-sm-6 mb-3">
+                            <div class="info-label">RUTA DE ENTREGA</div>
+                            <div class="info-value"><i class="bi bi-truck"></i> {{ encomienda.ruta }}</div>
+                        </div>
+                        <div class="col-sm-6 mb-3">
+                            <div class="info-label">PESO REGISTRADO</div>
+                            <div class="info-value"><i class="bi bi-box-seam"></i> {{ encomienda.peso_kg }} kg</div>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4 text-muted opacity-25">
+                    
+                    <h6 class="info-label mb-2">DESCRIPCIÓN DEL CONTENIDO</h6>
+                    <p class="text-secondary bg-light p-3 rounded" style="border-left: 4px solid #6610f2;">
+                        {{ encomienda.descripcion|default:"No se proporcionó una descripción detallada para este envío." }}
+                    </p>
+                </div>
+                <div class="card-footer bg-light border-0 py-3 text-center">
+                    <small class="text-muted">ID Interno de Seguimiento: {{ encomienda.id }}</small>
+                </div>
+            </div>
+            
+            <div class="mb-5">
+                <a href="{% url 'envios:encomienda_list' %}" class="btn btn-outline-dark px-4" style="border-radius: 10px;">
+                    Regresar al Control
+                </a>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Historial (Timeline) -->
+        <div class="col-md-4">
+            <div class="card detail-card shadow-sm border-0">
+                <div class="card-header bg-dark text-white py-3">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history"></i> Línea de Tiempo</h6>
+                </div>
+                <div class="card-body p-4">
+                    {% if encomienda.historial %}
+                        <div class="timeline-item">
+                            <span class="text-muted d-block" style="font-size: 0.85rem;">{{ encomienda.fecha_registro|date:"d M, Y - H:i" }}</span>
+                            <strong class="text-dark">Punto de Control</strong>
+                            <p class="mb-0 text-secondary" style="font-size: 0.9rem;">{{ encomienda.historial }}</p>
+                        </div>
+                        <div class="timeline-item" style="border-color: transparent;">
+                            <span class="text-muted d-block" style="font-size: 0.85rem;">---</span>
+                            <strong class="text-dark">Inicio</strong>
+                            <p class="mb-0 text-secondary" style="font-size: 0.9rem;">Encomienda ingresada al sistema.</p>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-info-circle display-4 text-muted"></i>
+                            <p class="text-muted mt-2">Sin movimientos registrados.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

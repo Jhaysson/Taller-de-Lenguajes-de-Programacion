@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Sistema de Encomiendas{% endblock %}
+
+{% block content %}
+<style>
+    /* Estilos personalizados para mejorar el diseño */
+    .dashboard-header {
+        border-bottom: 2px solid #f8f9fa;
+        padding-bottom: 1rem;
+    }
+    .stat-card {
+        border: none;
+        border-radius: 15px;
+        transition: transform 0.3s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-5px);
+    }
+    .icon-shape {
+        width: 48px;
+        height: 48px;
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        margin-bottom: 1rem;
+    }
+    /* Paleta de colores más moderna */
+    .bg-indigo { background-color: #6610f2 !important; }
+    .bg-teal { background-color: #20c997 !important; }
+    .bg-soft-orange { background-color: #fd7e14 !important; }
+    .btn-custom { border-radius: 10px; padding: 10px 20px; font-weight: 600; }
+</style>
+
+<div class="row dashboard-header mb-4 mt-2">
+    <div class="col-md-12">
+        <h2 class="fw-bold text-dark">Panel de Control <span class="text-muted fw-light">| Sesión 04</span></h2>
+        <p class="text-secondary"><i class="bi bi-clock-history"></i> Resumen de operaciones y logística en tiempo real.</p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Tarjeta: Total de Encomiendas (Color Indigo) -->
+    <div class="col-xl-4 col-md-6 mb-4">
+        <div class="card stat-card bg-indigo text-white shadow-sm">
+            <div class="card-body p-4">
+                <div class="icon-shape">📦</div>
+                <h6 class="text-uppercase fw-bold opacity-75">Total Encomiendas</h6>
+                <h2 class="display-5 fw-bold mb-0">{{ total_encomiendas }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarjeta: En Tránsito (Color Naranja Suave) -->
+    <div class="col-xl-4 col-md-6 mb-4">
+        <div class="card stat-card bg-soft-orange text-white shadow-sm">
+            <div class="card-body p-4">
+                <div class="icon-shape">🚚</div>
+                <h6 class="text-uppercase fw-bold opacity-75">En Tránsito</h6>
+                <h2 class="display-5 fw-bold mb-0">{{ en_transito }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarjeta: Entregadas (Color Teal/Esmeralda) -->
+    <div class="col-xl-4 col-md-6 mb-4">
+        <div class="card stat-card bg-teal text-white shadow-sm">
+            <div class="card-body p-4">
+                <div class="icon-shape">✅</div>
+                <h6 class="text-uppercase fw-bold opacity-75">Entregadas</h6>
+                <h2 class="display-5 fw-bold mb-0">{{ entregadas }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+            <div class="card-body p-4">
+                <h5 class="card-title fw-bold mb-4">Acciones de Gestión</h5>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'envios:encomienda_create' %}" class="btn btn-dark btn-custom shadow-sm">
+                        <i class="bi bi-plus-circle me-1"></i> Nueva Encomienda
+                    </a>
+                    <a href="{% url 'envios:encomienda_list' %}" class="btn btn-outline-dark btn-custom">
+                        <i class="bi bi-list-ul me-1"></i> Consultar Listado
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
