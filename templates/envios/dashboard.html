@@ -36,42 +36,71 @@
 </style>
 
 <div class="row dashboard-header mb-4 mt-2">
-    <div class="col-md-12">
-        <h2 class="fw-bold text-dark">Panel de Control <span class="text-muted fw-light">| Sesión 04</span></h2>
-        <p class="text-secondary"><i class="bi bi-clock-history"></i> Resumen de operaciones y logística en tiempo real.</p>
+    <div class="col-md-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold text-dark">Panel de Control <span class="text-muted fw-light">| Sesión 07</span></h2>
+            <p class="text-secondary mb-0"><i class="bi bi-clock-history"></i> Resumen de operaciones y logística en tiempo real.</p>
+        </div>
+        <span id="ws-badge" class="badge bg-secondary p-2fs-6 animate__animated animate__fadeIn">Conectando...</span>
     </div>
 </div>
 
 <div class="row">
-    <!-- Tarjeta: Total de Encomiendas (Color Indigo) -->
-    <div class="col-xl-4 col-md-6 mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
         <div class="card stat-card bg-indigo text-white shadow-sm">
             <div class="card-body p-4">
                 <div class="icon-shape">📦</div>
-                <h6 class="text-uppercase fw-bold opacity-75">Total Encomiendas</h6>
-                <h2 class="display-5 fw-bold mb-0">{{ total_encomiendas }}</h2>
+                <h6 class="text-uppercase fw-bold opacity-75">Activas</h6>
+                <h2 class="display-5 fw-bold mb-0" id="stat-activas">{{ stats.activas }}</h2>
             </div>
         </div>
     </div>
 
-    <!-- Tarjeta: En Tránsito (Color Naranja Suave) -->
-    <div class="col-xl-4 col-md-6 mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
         <div class="card stat-card bg-soft-orange text-white shadow-sm">
             <div class="card-body p-4">
                 <div class="icon-shape">🚚</div>
                 <h6 class="text-uppercase fw-bold opacity-75">En Tránsito</h6>
-                <h2 class="display-5 fw-bold mb-0">{{ en_transito }}</h2>
+                <h2 class="display-5 fw-bold mb-0" id="stat-en-transito">{{ stats.en_transito }}</h2>
             </div>
         </div>
     </div>
 
-    <!-- Tarjeta: Entregadas (Color Teal/Esmeralda) -->
-    <div class="col-xl-4 col-md-6 mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stat-card bg-danger text-white shadow-sm">
+            <div class="card-body p-4">
+                <div class="icon-shape">⚠️</div>
+                <h6 class="text-uppercase fw-bold opacity-75">Con Retraso</h6>
+                <h2 class="display-5 fw-bold mb-0" id="stat-retraso">{{ stats.con_retraso }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
         <div class="card stat-card bg-teal text-white shadow-sm">
             <div class="card-body p-4">
                 <div class="icon-shape">✅</div>
-                <h6 class="text-uppercase fw-bold opacity-75">Entregadas</h6>
-                <h2 class="display-5 fw-bold mb-0">{{ entregadas }}</h2>
+                <h6 class="text-uppercase fw-bold opacity-75">Entregadas Hoy</h6>
+                <h2 class="display-5 fw-bold mb-0" id="stat-entregadas">{{ stats.entregadas_hoy }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-2 mb-4">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+            <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-lightning-charge"></i> Feed de Actividad en Tiempo Real</h5>
+                <small class="text-muted fw-bold" id="feed-count">0 eventos registrados</small>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <ul class="list-group list-group-flush" id="feed-lista" style="max-height: 300px; overflow-y: auto;">
+                    <li class="list-group-item text-muted text-center py-3" id="feed-vacio">
+                        <div class="spinner-border spinner-border-sm text-secondary me-2" role="status"></div>
+                        Esperando actualizaciones del ecosistema de encomiendas...
+                    </li>
+                </ul>
             </div>
         </div>
     </div>
@@ -94,4 +123,156 @@
         </div>
     </div>
 </div>
+
+<div id="toast-container" style="position: fixed; top: 85px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Configuración de la URL de conexión reactiva hacia Django Daphne
+    const WS_URL = 'ws://' + window.location.host + '/ws/dashboard/';
+    let ws;
+    let intentos = 0;
+    let maxIntentos = 10;
+    let baseDelay = 1000;
+    let eventoCount = 0;
+
+    // Diccionarios de mapeo para renderizar los datos del PDF de forma legible
+    const ESTADOS = { 'PE': 'Pendiente', 'TR': 'En tránsito', 'DE': 'En destino', 'EN': 'Entregado', 'DV': 'Devuelto' };
+    const COLORES_BADGE = { 'PE': 'secondary', 'TR': 'primary', 'DE': 'warning text-dark', 'EN': 'success', 'DV': 'danger' };
+    const ICONOS = { 'PE': '📦', 'TR': '🚛', 'DE': '📍', 'EN': '✅', 'DV': '❌' };
+
+    function conectarDashboardRealTime() {
+        ws = new WebSocket(WS_URL);
+
+        // Fase 1: Handshake exitoso
+        ws.onopen = function() {
+            intentos = 0; // Se limpia el acumulador de fallos de red
+            const badge = document.getElementById('ws-badge');
+            badge.textContent = 'EN VIVO';
+            badge.className = 'badge bg-success p-2 fs-6';
+            console.log('Handshake WebSocket exitoso en: ws/dashboard/');
+        };
+
+        // Fase 2: Recepción de streams asíncronos en tiempo real
+        ws.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            
+            // Intercepta los contadores automatizados mapeados desde el Channel Layer
+            if (data.tipo === 'stats_iniciales' || data.tipo === 'stats_actualizado') {
+                actualizarContadorAnimado('stat-activas', data.stats.activas);
+                actualizarContadorAnimado('stat-en-transito', data.stats.en_transito);
+                actualizarContadorAnimado('stat-retraso', data.stats.con_retraso);
+                actualizarContadorAnimado('stat-entregadas', data.stats.entregadas_hoy || 0);
+            }
+
+            // Intercepta los cambios de estado directos inyectados desde el modelo
+            if (data.tipo === 'estado_cambio' || (data.tipo === 'stats_actualizado' && data.codigo)) {
+                inyectarActividadAlFeed(data);
+                lanzarAlertaPushToast(data);
+            }
+        };
+
+        // Fase 3: Control de desconexión y Backoff Exponencial mitigando saturación del server
+        ws.onclose = function(event) {
+            const badge = document.getElementById('ws-badge');
+            
+            if (event.code === 4001) { // 4001: Código de rechazo por falta de sesión
+                badge.textContent = 'NO AUTORIZADO';
+                badge.className = 'badge bg-danger p-2 fs-6';
+                window.location.href = '/accounts/login/';
+                return;
+            }
+
+
+            // Fórmula exponencial: delay = Min(1000 * 2^intentos, 30s)
+            let delay = Math.min(baseDelay * Math.pow(2, intentos), 30000);
+            intentos++;
+
+            if (intentos <= maxIntentos) {
+                setTimeout(conectarDashboardRealTime, delay);
+            } else {
+                badge.className = 'badge bg-danger p-2 fs-6';
+            }
+        };
+
+        ws.onerror = function(err) {
+            console.error('Fallo estructural en el canal del WebSocket:', err);
+        };
+    }
+
+    // Aplica efecto de escala fluida CSS en las tarjetas cuando cambian sus valores
+    function actualizarContadorAnimado(id, nuevoValor) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (parseInt(el.textContent) === nuevoValor) return;
+        
+        el.style.transition = 'transform 0.25s ease';
+        el.style.transform = 'scale(1.3)';
+        el.textContent = nuevoValor;
+        setTimeout(() => { el.style.transform = 'scale(1)'; }, 250);
+    }
+
+    // Agrega de manera reactiva la fila al Feed al inicio de la lista
+    function inyectarActividadAlFeed(data) {
+        const vacio = document.getElementById('feed-vacio');
+        if (vacio) vacio.remove();
+
+        eventoCount++;
+        document.getElementById('feed-count').textContent = `${eventoCount} eventos registrados`;
+
+        const lista = document.getElementById('feed-lista');
+        const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const li = document.createElement('li');
+        
+        li.className = 'list-group-item d-flex align-items-center justify-content-between py-2 border-0 border-bottom text-dark animate__animated animate__fadeInDown';
+        li.innerHTML = `
+            <div class="d-flex align-items-center gap-2">
+                <span class="fs-4">${ICONOS[data.estado_nuevo] || '📦'}</span>
+                <div>
+                    <strong>Encomienda ${data.codigo}</strong> pasó de 
+                    <span class="badge bg-${COLORES_BADGE[data.estado_anterior] || 'secondary'}">${ESTADOS[data.estado_anterior] || data.estado_anterior}</span> a 
+                    <span class="badge bg-${COLORES_BADGE[data.estado_nuevo] || 'primary'}">${ESTADOS[data.estado_nuevo] || data.estado_nuevo}</span>
+                </div>
+            </div>
+            <div class="text-end">
+                <small class="d-block text-muted fw-bold">Por: ${data.empleado || 'Sistema'}</small>
+                <small class="text-secondary" style="font-size: 0.75rem;"><i class="bi bi-clock"></i> ${hora}</small>
+            </div>
+        `;
+        
+        lista.insertBefore(li, lista.firstChild);
+
+        // Control de memoria en el DOM: Mantiene como máximo los últimos 20 eventos en pantalla
+        while (lista.children.length > 20) {
+            lista.removeChild(lista.lastChild);
+        }
+    }
+
+    // Despacha la notificación flotante Push (Toast) en la UI
+    function lanzarAlertaPushToast(data) {
+        const container = document.getElementById('toast-container');
+        const alert = document.createElement('div');
+        const color = COLORES_BADGE[data.estado_nuevo] === 'success' ? 'success' : 'info';
+        
+        alert.className = `alert alert-${color} alert-dismissible fade show shadow-lg border-0 text-dark fw-medium animate__animated animate__fadeInRight`;
+        alert.style.minWidth = '320px';
+        alert.innerHTML = `
+            <div class="d-flex align-items-center gap-2">
+                <span class="fs-4">${ICONOS[data.estado_nuevo] || '🔔'}</span>
+                <div>
+                    <strong>Alerta en Vivo:</strong> El pedido <strong>${data.codigo}</strong> ha cambiado a ${ESTADOS[data.estado_nuevo]}.
+                </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        `;
+        container.appendChild(alert);
+        
+        // Auto-eliminar la alerta flotante después de 5 segundos
+        setTimeout(() => { alert.remove(); }, 5000);
+    }
+
+    // Inicializa la conexión asíncrona tan pronto el DOM se cargue por completo
+    document.addEventListener('DOMContentLoaded', conectarDashboardRealTime);
+</script>
 {% endblock %}

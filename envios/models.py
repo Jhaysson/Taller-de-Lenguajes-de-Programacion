@@ -7,6 +7,10 @@ from django.core.validators import MinValueValidator, RegexValidator, Validation
 from django.utils import timezone
 from .querysets import EncomiendaQuerySet
 
+# Importaciones requeridas por Django Channels para despachar eventos al bus asíncrono
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+
 
 class Empleado(models.Model):
     codigo = models.CharField(
@@ -206,7 +210,46 @@ class Encomienda(models.Model):
             observacion=observacion,
         )
 
+        # Inyección reactiva: Dispara alertas en background a los WebSockets 
+        self._notificar_websocket(estado_anterior, nuevo_estado, empleado)
+
         return self
+
+    def _notificar_websocket(self, estado_anterior, estado_nuevo, empleado):
+        """
+        Despacha en tiempo real el cambio de estado a través del bus de Redis.
+        """
+        channel_layer = get_channel_layer() 
+        if not channel_layer:
+            return
+
+        mensaje = {
+            'type': 'encomienda_estado_cambio', # Apunta al método del consumer global 
+            'encomienda_id': self.pk, 
+            'codigo': self.codigo, 
+            'estado_anterior': estado_anterior, 
+            'estado_nuevo': estado_nuevo, 
+            'empleado': str(empleado), 
+            'timestamp': timezone.now().isoformat(), 
+        }
+
+        # 1. Alerta al canal global (Feed en vivo de agencias) 
+        async_to_sync(channel_layer.group_send)('encomiendas_global', mensaje) 
+        
+        # 2. Alerta al grupo dinámico de tracking individual para el cliente
+        async_to_sync(channel_layer.group_send)(f'encomienda_{self.pk}', mensaje)
+
+        # 3. Alerta al Dashboard actualizando contadores reactivos en tiempo real 
+        stats = {
+            'activas': Encomienda.objects.activas().count(), 
+            'en_transito': Encomienda.objects.en_transito().count(), 
+            'con_retraso': Encomienda.objects.con_retraso().count(), 
+            'entregadas_hoy': Encomienda.objects.filter(estado=EstadoEnvio.ENTREGADO, fecha_entrega_real=timezone.now().date()).count(),
+        }
+        async_to_sync(channel_layer.group_send)( 
+            'dashboard', 
+            {'type': 'dashboard_actualizar', 'stats': stats} 
+        )
 
     def calcular_costo(self):
         """
@@ -345,4 +388,4 @@ class HistorialEstado(models.Model):
 
     class Meta:
         db_table = "historial_estados"
-        ordering = ["-fecha_cambio"]
+        ordering = ["-fecha_cambio"] 
